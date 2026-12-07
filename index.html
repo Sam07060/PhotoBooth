@@ -32,6 +32,7 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transfor
 .f-fade{filter:sepia(.35) saturate(.7) contrast(.9) brightness(1.08)} .f-polaroid{filter:sepia(.25) saturate(1.1) contrast(.92) brightness(1.1) hue-rotate(-8deg)}
 .f-cyan{filter:sepia(1) hue-rotate(170deg) saturate(1.6) brightness(.9)} .f-rose{filter:sepia(.5) hue-rotate(-30deg) saturate(1.5)}
 .f-techni{filter:saturate(1.9) contrast(1.15)} .f-lomo{filter:saturate(1.5) contrast(1.25) brightness(.95)}
+.vw{position:absolute;inset:0} .vw.gray{filter:grayscale(1)}
 .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:#fff;background:rgba(0,0,0,.55)}
 .count{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-family:"Abril Fatface",serif;font-size:clamp(5rem,22vw,11rem);color:var(--mustard);text-shadow:4px 4px 0 var(--red)}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
@@ -67,7 +68,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <main>
   <section class="booth" aria-label="Photo booth">
     <div class="screen">
-      <video id="video" autoplay playsinline muted></video>
+      <div class="vw" id="vwrap"><video id="video" autoplay playsinline muted></video></div>
       <div class="count" id="count" aria-live="assertive"></div>
       <div class="flash" id="flash"></div>
       <div class="overlay" id="overlay">Tap “Open curtain” to start your camera.</div>
@@ -130,7 +131,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
     var o=audio.createOscillator(),g=audio.createGain(); o.frequency.value=f; o.type='square'; g.gain.value=.05;
     o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime+d); }catch(e){} }
   function N(){return parseInt(nSel.value,10)}
-  function eff(){ var f=filterSel.value; return (layoutSel.value==='bw' && f!=='noir')?'bw':f; }
+  function eff(){ return filterSel.value; }
+  function gray(){ return layoutSel.value==='bw'; }
   function updateLights(n){ for(var i=0;i<4;i++){ lights[i].style.display=i<N()?'':'none'; lights[i].className=i<n?'on':''; } }
 
   /* ---------- camera ---------- */
@@ -146,7 +148,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   /* ---------- filters ---------- */
   function clamp(v){return v<0?0:v>255?255:v}
   function process(src,kind){
-    if(src._c&&src._c[kind]) return src._c[kind];
+    var gr=gray(),key=kind+(gr?'-g':'');
+    if(src._c&&src._c[key]) return src._c[key];
     var c=document.createElement('canvas'); c.width=W; c.height=H; var ctx=c.getContext('2d'); ctx.drawImage(src,0,0);
     var img=ctx.getImageData(0,0,W,H),d=img.data;
     for(var i=0;i<d.length;i+=4){
@@ -162,6 +165,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         case 'techni': r=(y+(r-y)*1.7-128)*1.12+128; g=(y+(g-y)*1.7-128)*1.12+128; b=(y+(b-y)*1.7-128)*1.12+128; break;
         case 'lomo': r=(y+(r-y)*1.4-128)*1.25+128+8; g=(y+(g-y)*1.4-128)*1.25+128; b=(y+(b-y)*1.4-128)*1.25+128-6; break;
       }
+      if(gr){ r=g=b=.299*r+.587*g+.114*b; }
       d[i]=clamp(r+n); d[i+1]=clamp(g+n); d[i+2]=clamp(b+n);
     }
     ctx.putImageData(img,0,0);
@@ -169,7 +173,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     var v=ctx.createRadialGradient(W/2,H/2,H*.33,W/2,H/2,W*.62);
     v.addColorStop(0,'rgba(20,10,0,0)'); v.addColorStop(1,'rgba(20,10,0,'+vs+')');
     ctx.fillStyle=v; ctx.fillRect(0,0,W,H);
-    (src._c=src._c||{})[kind]=c; return c;
+    (src._c=src._c||{})[key]=c; return c;
   }
   function cover(ctx,srcEl,sw,sh,mirror){
     var s=Math.max(W/sw,H/sh),dw=sw*s,dh=sh*s;
@@ -221,7 +225,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     strip.style.width=(n===4?'440px':n===1?'300px':'260px');
   }
   function render(){ var L=layoutSel.value,n=N(); if(L==='polaroid') renderPol(n); else renderStrip(L==='bw',n); updateLights(shots.length); applyPreview(); }
-  function applyPreview(){ video.className='f-'+eff(); }
+  function applyPreview(){ video.className='f-'+eff(); $('vwrap').classList.toggle('gray',gray()); }
 
   /* ---------- sequence ---------- */
   function finish(){ busy=false; snap.disabled=!stream; snap.textContent='Take another'; dl.disabled=!shots.length; reset.disabled=!shots.length; }
